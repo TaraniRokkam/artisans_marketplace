@@ -1,0 +1,141 @@
+version: '3'
+
+services:
+  # API Gateway
+  gateway:
+    build:
+      context: ./services/gateway
+    ports:
+      - "5000:5000"
+    environment:
+      - PORT=5000
+      - JWT_SECRET=your_jwt_secret_key
+      - USER_SERVICE_URL=http://user-service:5001
+      - PRODUCT_SERVICE_URL=http://product-service:5002
+      - ORDER_SERVICE_URL=http://order-service:5003
+      - NODE_ENV=development
+    depends_on:
+      - user-service
+      - product-service
+      - order-service
+    networks:
+      - artisan-network
+    volumes:
+      - ./services/gateway:/app
+      - /app/node_modules
+
+  # User Service
+  user-service:
+    build:
+      context: ./services/user
+    ports:
+      - "5001:5001"
+    environment:
+      - PORT=5001
+      - MONGO_URI=mongodb://mongo-user:27017/artisan-users
+      - JWT_SECRET=your_jwt_secret_key
+      - NODE_ENV=development
+    depends_on:
+      - mongo-user
+    networks:
+      - artisan-network
+    volumes:
+      - ./services/user:/app
+      - /app/node_modules
+
+  # Product Service
+  product-service:
+    build:
+      context: ./services/product
+    ports:
+      - "5002:5002"
+    environment:
+      - PORT=5002
+      - MONGO_URI=mongodb://mongo-product:27017/artisan-products
+      - JWT_SECRET=your_jwt_secret_key
+      - NODE_ENV=development
+    depends_on:
+      - mongo-product
+    networks:
+      - artisan-network
+    volumes:
+      - ./services/product:/app
+      - /app/node_modules
+
+  # Order Service
+  order-service:
+    build:
+      context: ./services/order
+    ports:
+      - "5003:5003"
+    environment:
+      - PORT=5003
+      - MONGO_URI=mongodb://mongo-order:27017/artisan-orders
+      - JWT_SECRET=your_jwt_secret_key
+      - PRODUCT_SERVICE_URL=http://product-service:5002
+      - USER_SERVICE_URL=http://user-service:5001
+      - NODE_ENV=development
+    depends_on:
+      - mongo-order
+      - product-service
+      - user-service
+    networks:
+      - artisan-network
+    volumes:
+      - ./services/order:/app
+      - /app/node_modules
+
+  # Frontend Client
+  client:
+    build:
+      context: ./client
+    ports:
+      - "3000:3000"
+    environment:
+      - REACT_APP_API_URL=http://localhost:5000
+    depends_on:
+      - gateway
+    networks:
+      - artisan-network
+    volumes:
+      - ./client:/app
+      - /app/node_modules
+
+  # MongoDB for User Service
+  mongo-user:
+    image: mongo:latest
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-user-data:/data/db
+    networks:
+      - artisan-network
+
+  # MongoDB for Product Service
+  mongo-product:
+    image: mongo:latest
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongo-product-data:/data/db
+    networks:
+      - artisan-network
+
+  # MongoDB for Order Service
+  mongo-order:
+    image: mongo:latest
+    ports:
+      - "27019:27017"
+    volumes:
+      - mongo-order-data:/data/db
+    networks:
+      - artisan-network
+
+networks:
+  artisan-network:
+    driver: bridge
+
+volumes:
+  mongo-user-data:
+  mongo-product-data:
+  mongo-order-data:
